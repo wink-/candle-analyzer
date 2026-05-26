@@ -232,6 +232,7 @@ export function analyzePeriodCandles({ symbol, period, dailyCandles }) {
 
   const closes = groupedCandles.map((candle) => candle.close);
   const selectedCloseIndex = selectedIndex;
+  const sma8 = computeSmaSeries(closes, 8);
   const sma20 = computeSmaSeries(closes, 20);
   const sma50 = computeSmaSeries(closes, 50);
   const sma200 = computeSmaSeries(closes, 200);
@@ -252,6 +253,7 @@ export function analyzePeriodCandles({ symbol, period, dailyCandles }) {
   const direction = selected.close >= selected.open ? 'bullish' : 'bearish';
   const color = direction === 'bullish' ? 'green' : 'red';
 
+  const sma8Value = sma8[selectedCloseIndex] ?? null;
   const sma20Value = sma20[selectedCloseIndex] ?? null;
   const sma50Value = sma50[selectedCloseIndex] ?? null;
   const sma200Value = sma200[selectedCloseIndex] ?? null;
@@ -259,8 +261,10 @@ export function analyzePeriodCandles({ symbol, period, dailyCandles }) {
   const sma50Prev = closestPriorFinite(sma50, selectedCloseIndex, 10).value;
   const sma20Slope = Number.isFinite(sma20Value) && Number.isFinite(sma20Prev) ? sma20Value - sma20Prev : null;
   const sma50Slope = Number.isFinite(sma50Value) && Number.isFinite(sma50Prev) ? sma50Value - sma50Prev : null;
+  const distanceFrom8SmaPercent = Number.isFinite(sma8Value) ? pct(selected.close - sma8Value, sma8Value) : null;
   const distanceFrom20SmaPercent = Number.isFinite(sma20Value) ? pct(selected.close - sma20Value, sma20Value) : null;
   const distanceFrom50SmaPercent = Number.isFinite(sma50Value) ? pct(selected.close - sma50Value, sma50Value) : null;
+  const sma8Above20 = Number.isFinite(sma8Value) && Number.isFinite(sma20Value) ? sma8Value > sma20Value : null;
 
   const prevHigh = previous?.high ?? null;
   const prevLow = previous?.low ?? null;
@@ -332,6 +336,13 @@ export function analyzePeriodCandles({ symbol, period, dailyCandles }) {
       score -= 10;
       reasons.push('Price closed below the 20-period moving average.');
     }
+  }
+  if (sma8Above20 === true) {
+    score += 10;
+    reasons.push('The 8-period moving average is above the 20-period moving average.');
+  } else if (sma8Above20 === false) {
+    score -= 10;
+    reasons.push('The 8-period moving average is below the 20-period moving average.');
   }
   if (Number.isFinite(sma50Value)) {
     if (selected.close > sma50Value) {
@@ -443,11 +454,14 @@ export function analyzePeriodCandles({ symbol, period, dailyCandles }) {
       gapPercent: round(gapPercent, 2),
       volumeVsAveragePercent: round(volumeVsAveragePercent, 1),
       rangeVsAveragePercent: round(rangeVsAveragePercent, 1),
+      distanceFrom8SmaPercent: round(distanceFrom8SmaPercent, 2),
       distanceFrom20SmaPercent: round(distanceFrom20SmaPercent, 2),
       distanceFrom50SmaPercent: round(distanceFrom50SmaPercent, 2),
+      sma8: round(sma8Value, 2),
       sma20: round(sma20Value, 2),
       sma50: round(sma50Value, 2),
       sma200: round(sma200Value, 2),
+      sma8Above20,
       sma20Slope: round(sma20Slope, 4),
       sma50Slope: round(sma50Slope, 4),
       higherHigh,
@@ -470,8 +484,249 @@ export function analyzePeriodCandles({ symbol, period, dailyCandles }) {
   };
 }
 
-export function buildApiResponse({ symbol, period, dailyCandles }) {
+
+
+function buildInvestingProfile(analysis) {
+  const metrics = analysis.metrics;
+  const score = analysis.regime.score;
+  const longTermUptrend = Number.isFinite(metrics.sma50) && Number.isFinite(metrics.sma200) ? metrics.sma50 > metrics.sma200 : null;
+  const above50 = Number.isFinite(metrics.sma50) ? analysis.selected.close > metrics.sma50 : null;
+  const above200 = Number.isFinite(metrics.sma200) ? analysis.selected.close > metrics.sma200 : null;
+  const extended = Number.isFinite(metrics.distanceFrom50SmaPercent) && Math.abs(metrics.distanceFrom50SmaPercent) >= 7;
+
+  let setupScore = 0;
+  if (above200 === true) setupScore += 25;
+  if (above50 === true) setupScore += 20;
+  if (longTermUptrend === true) setupScore += 20;
+  if (Number.isFinite(metrics.sma50Slope) && metrics.sma50Slope > 0) setupScore += 15;
+  if (score >= 25) setupScore += 10;
+  if (extended) setupScore -= 15;
+  if (analysis.regime.riskLevel === 'elevated') setupScore -= 10;
+  setupScore = clamp(setupScore, -100, 100);
+
+  const setupQuality = setupScore >= 65 ? 'constructive accumulation backdrop'
+    : setupScore >= 35 ? 'acceptable long-term backdrop'
+    : setupScore <= -35 ? 'defensive / wait for stabilization'
+    : 'mixed long-term backdrop';
+  const posture = setupScore >= 50 ? 'accumulate / hold bias'
+    : setupScore >= 15 ? 'hold / selective add bias'
+    : setupScore <= -35 ? 'capital preservation bias'
+    : 'neutral allocation review';
+
+  return {
+    name: 'Investing',
+    horizon: 'months-to-years allocation context',
+    posture,
+    setupQuality,
+    setupScore,
+    longRead: setupScore >= 35
+      ? 'Long-term trend evidence is constructive enough for hold or staged accumulation review.'
+      : 'Long-term evidence is mixed; prefer patience, rebalance discipline, and cash reserve awareness.',
+    shortRead: 'Short-term candle weakness should not override the long-term plan unless it changes allocation or drawdown rules.',
+    confirmationTrigger: above50 === true ? 'Maintain constructive posture while price holds above key long-term averages.' : 'Reclaiming the 50 SMA would improve the long-term technical backdrop.',
+    invalidationCue: above200 === false ? 'Below the 200 SMA; avoid treating this as a routine accumulation signal without broader review.' : 'A loss of the 200 SMA would trigger a defensive allocation review.',
+    checklist: [
+      above50 === true ? 'Price is above the 50 SMA.' : 'Price is not above the 50 SMA.',
+      above200 === true ? 'Price is above the 200 SMA.' : above200 === false ? 'Price is below the 200 SMA.' : '200 SMA context is unavailable.',
+      longTermUptrend === true ? '50 SMA is above the 200 SMA.' : longTermUptrend === false ? '50 SMA is not above the 200 SMA.' : 'Long-term trend stack is unavailable.',
+      extended ? 'Price is extended from the 50 SMA; avoid chasing lump-sum adds.' : 'Price is not materially extended from the 50 SMA.',
+      'Manager should compare this posture against target allocation, cash reserves, and FI plan before moving capital.',
+    ],
+    notes: [
+      'Investing profile is for allocation posture and review cadence, not day-trade timing.',
+      'It does not recommend securities, tax actions, or personalized financial advice.',
+    ],
+  };
+}
+
+function buildDayTradingProfile(analysis) {
+  const metrics = analysis.metrics;
+  const score = analysis.regime.score;
+  const openingStrength = score >= 25 && metrics.closeAbovePrevHigh === true;
+  const openingWeakness = score <= -25 && metrics.closeBelowPrevLow === true;
+  const chopRisk = metrics.higherHigh !== true && metrics.lowerLow !== true && metrics.closeAbovePrevHigh !== true && metrics.closeBelowPrevLow !== true;
+  const rangeExpansion = Number.isFinite(metrics.rangeVsAveragePercent) && metrics.rangeVsAveragePercent >= 30;
+  const rejectionRisk = Number.isFinite(metrics.upperWickPercentOfRange) && metrics.upperWickPercentOfRange >= 35;
+  const dipBuyerEvidence = Number.isFinite(metrics.lowerWickPercentOfRange) && metrics.lowerWickPercentOfRange >= 35 && analysis.selected.close >= analysis.selected.open;
+
+  let setupScore = 0;
+  if (openingStrength) setupScore += 30;
+  if (openingWeakness) setupScore -= 30;
+  if (metrics.sma8Above20 === true) setupScore += 12;
+  if (metrics.sma8Above20 === false) setupScore -= 12;
+  if (Number.isFinite(metrics.closeLocation) && metrics.closeLocation >= 0.7) setupScore += 15;
+  if (Number.isFinite(metrics.closeLocation) && metrics.closeLocation <= 0.3) setupScore -= 15;
+  if (rangeExpansion) setupScore += 10;
+  if (rejectionRisk) setupScore -= 12;
+  if (dipBuyerEvidence) setupScore += 8;
+  if (chopRisk) setupScore -= 18;
+  setupScore = clamp(setupScore, -100, 100);
+
+  const setupQuality = setupScore >= 55 ? 'favorable 0DTE environment watch'
+    : setupScore >= 25 ? 'selective 0DTE environment'
+    : setupScore <= -35 ? 'avoid long-biased 0DTE / defensive read'
+    : 'choppy or unconfirmed 0DTE environment';
+  const posture = setupScore >= 35 ? 'opening-session long-bias watch'
+    : setupScore <= -35 ? 'opening-session bearish/defensive watch'
+    : 'wait-for-confirmation / avoid chop';
+
+  return {
+    name: 'SPX 0DTE Opening Session',
+    horizon: 'first 30–60 minutes intraday context',
+    posture,
+    setupQuality,
+    setupScore,
+    longRead: setupScore >= 35
+      ? 'Opening evidence favors a long-biased JDub-style 0DTE watch only if price holds confirmation levels.'
+      : 'Do not force a long 0DTE setup; wait for clean opening-range/VWAP confirmation.',
+    shortRead: setupScore <= -35
+      ? 'Weak opening evidence supports bearish or defensive intraday scenarios if confirmed by price action.'
+      : 'Bearish 0DTE evidence is not dominant from this completed candle alone.',
+    confirmationTrigger: metrics.closeAbovePrevHigh
+      ? 'Use prior-high hold / opening-range hold as the follow-through checkpoint.'
+      : 'A clean break-and-hold above the prior candle high would improve the 0DTE setup.',
+    invalidationCue: metrics.closeBelowPrevLow
+      ? 'Below prior low; long-biased 0DTE ideas need a reset/reclaim before consideration.'
+      : 'Loss of the prior candle low or failed opening-range breakout weakens the setup.',
+    checklist: [
+      openingStrength ? 'Opening candle closed above prior high.' : 'Opening candle has not confirmed above prior high.',
+      chopRisk ? 'Structure is range-bound/choppy; reduce or avoid 0DTE exposure.' : 'Structure has directional evidence.',
+      rangeExpansion ? 'Range expanded enough to support movement.' : 'Range expansion is limited; premium decay/chop risk may be higher.',
+      rejectionRisk ? 'Long upper wick warns of rejection from highs.' : 'No major upper-wick rejection flag.',
+      'Apply hard day-trading guardrails: max daily loss, max trades, no revenge trades, and profit-protection rules.',
+    ],
+    notes: [
+      'This profile is built for SPX 0DTE opening-session context and the user’s JDub first-half-hour workflow.',
+      'It is an environment/readiness checklist, not a recommendation to enter an options trade.',
+    ],
+  };
+}
+
+function buildFinancialManagerProfile(analysis) {
+  const metrics = analysis.metrics;
+  const activeRiskFlags = analysis.cautionFlags.length;
+  const activeBias = analysis.regime.bias;
+  const extended = [metrics.distanceFrom20SmaPercent, metrics.distanceFrom50SmaPercent]
+    .filter(Number.isFinite)
+    .some((value) => Math.abs(value) >= 4);
+
+  let setupScore = 50;
+  if (analysis.regime.riskLevel === 'elevated') setupScore -= 15;
+  if (activeRiskFlags >= 2) setupScore -= 15;
+  if (extended) setupScore -= 10;
+  if (Math.abs(analysis.regime.score) >= 60) setupScore -= 5;
+  if (activeBias === 'neutral') setupScore += 5;
+  setupScore = clamp(setupScore, -100, 100);
+
+  const setupQuality = setupScore >= 55 ? 'risk budget normal'
+    : setupScore >= 30 ? 'risk budget cautious'
+    : 'risk budget defensive';
+  const posture = setupScore >= 55 ? 'allow profile-specific activity within limits'
+    : setupScore >= 30 ? 'tighten sizing and require confirmation'
+    : 'protect capital / reduce discretionary risk';
+
+  return {
+    name: 'Financial Manager',
+    horizon: 'cross-strategy capital and risk oversight',
+    posture,
+    setupQuality,
+    setupScore,
+    longRead: 'Oversees whether investing, swing trading, and day trading are staying in their own lanes and serving the larger FI plan.',
+    shortRead: 'Active trading signals should not override capital bucket limits, cash reserves, or drawdown rules.',
+    confirmationTrigger: 'Permit new risk only when the relevant arm has confirmation and total risk budget remains within limits.',
+    invalidationCue: 'Pause or reduce active risk after rule breaks, max-loss events, correlated overexposure, or elevated caution flags.',
+    checklist: [
+      'Investing capital remains protected from day-trading losses.',
+      'Swing trading capital is sized separately from long-term allocation.',
+      'SPX 0DTE capital has hard daily and weekly drawdown limits.',
+      activeRiskFlags ? `${activeRiskFlags} active caution flag(s) require sizing discipline.` : 'No major candle-level caution flags from this analysis.',
+      'Profits from high-risk arms can be swept upward into cash/investing after review.',
+    ],
+    notes: [
+      'Manager profile coordinates buckets and risk; it does not generate individual trade recommendations.',
+      'Use this for weekly/monthly review and before increasing any active-trading allocation.',
+    ],
+  };
+}
+
+function buildSwingTradingProfile(analysis) {
+  const metrics = analysis.metrics;
+  const score = analysis.regime.score;
+  const trendAligned = metrics.sma8Above20 === true && Number.isFinite(metrics.sma20Slope) && metrics.sma20Slope > 0;
+  const counterTrend = metrics.sma8Above20 === false && Number.isFinite(metrics.sma20Slope) && metrics.sma20Slope < 0;
+  const constructiveCandle = score >= 25 && metrics.closeAbovePrevHigh === true;
+  const weakCandle = score <= -25 && metrics.closeBelowPrevLow === true;
+  const extendedFromMean = Number.isFinite(metrics.distanceFrom20SmaPercent) && Math.abs(metrics.distanceFrom20SmaPercent) >= 4;
+  const expandingRange = Number.isFinite(metrics.rangeVsAveragePercent) && metrics.rangeVsAveragePercent >= 30;
+  const volumeConfirmation = Number.isFinite(metrics.volumeVsAveragePercent) && metrics.volumeVsAveragePercent >= 10;
+
+  let setupScore = 0;
+  if (trendAligned) setupScore += 25;
+  if (constructiveCandle) setupScore += 20;
+  if (metrics.higherHigh && metrics.higherLow) setupScore += 15;
+  if (metrics.closeAbovePrevHigh) setupScore += 15;
+  if (volumeConfirmation) setupScore += 10;
+  if (Number.isFinite(metrics.closeLocation) && metrics.closeLocation >= 0.65) setupScore += 10;
+  if (extendedFromMean) setupScore -= 15;
+  if (analysis.cautionFlags.length) setupScore -= Math.min(20, analysis.cautionFlags.length * 8);
+  if (counterTrend) setupScore -= 20;
+  if (weakCandle) setupScore -= 20;
+  setupScore = clamp(setupScore, -100, 100);
+
+  const setupQuality = setupScore >= 65 ? 'high-conviction watchlist'
+    : setupScore >= 35 ? 'constructive watchlist'
+    : setupScore <= -45 ? 'avoid long-biased swing setup'
+    : 'neutral / wait for confirmation';
+
+  const posture = setupScore >= 35 ? 'long-biased swing watch'
+    : setupScore <= -35 ? 'defensive / bearish swing watch'
+    : 'neutral swing watch';
+
+  const checklist = [
+    trendAligned ? '8 SMA is above a rising 20 SMA.' : 'Trend stack is not fully aligned for a clean long swing.',
+    metrics.closeAbovePrevHigh ? 'Close cleared the prior candle high.' : 'No close above the prior candle high yet.',
+    metrics.higherHigh && metrics.higherLow ? 'Structure printed a higher high and higher low.' : 'Structure did not confirm higher-high/higher-low continuation.',
+    volumeConfirmation ? 'Volume expanded versus the recent average.' : 'Volume confirmation is limited.',
+    extendedFromMean ? 'Price is extended from the 20 SMA; pullback risk is elevated.' : 'Price is not materially extended from the 20 SMA.',
+  ];
+
+  return {
+    name: 'Swing Trading',
+    horizon: analysis.period === 'day' ? 'multi-day swing context' : analysis.period === 'week' ? '1–6 week swing context' : 'multi-week / position-swing context',
+    posture,
+    setupQuality,
+    setupScore,
+    longRead: setupScore >= 35
+      ? 'Constructive for a long-biased swing watch if follow-through confirms.'
+      : 'Not a clean long-biased swing setup yet; wait for stronger trend, structure, or volume confirmation.',
+    shortRead: setupScore <= -35
+      ? 'Weak enough to keep bearish or defensive swing scenarios on watch.'
+      : 'Bearish swing evidence is not dominant from this completed candle alone.',
+    confirmationTrigger: metrics.closeAbovePrevHigh
+      ? 'Look for follow-through holding above the prior candle high.'
+      : 'A close above the prior candle high would improve swing confirmation.',
+    invalidationCue: metrics.closeBelowPrevLow
+      ? 'The candle already closed below the prior low, so long-biased setups need reset confirmation.'
+      : 'A close back below the prior candle low would weaken the swing setup.',
+    checklist,
+    notes: [
+      'Profile is deterministic and based only on completed OHLCV candles plus moving averages.',
+      'It is a watchlist/readiness profile, not a trade recommendation or option strategy.',
+    ],
+  };
+}
+
+function buildProfile(analysis, profile) {
+  if (profile === 'investing') return buildInvestingProfile(analysis);
+  if (profile === 'swing') return buildSwingTradingProfile(analysis);
+  if (profile === 'day') return buildDayTradingProfile(analysis);
+  if (profile === 'manager') return buildFinancialManagerProfile(analysis);
+  return buildSwingTradingProfile(analysis);
+}
+
+export function buildApiResponse({ symbol, period, dailyCandles, profile = 'swing' }) {
   const analysis = analyzePeriodCandles({ symbol, period, dailyCandles });
+  const profileView = buildProfile(analysis, profile);
   return {
     symbol: analysis.symbol,
     analysisPeriod: analysis.period,
@@ -490,6 +745,7 @@ export function buildApiResponse({ symbol, period, dailyCandles }) {
     cautionFlags: analysis.cautionFlags,
     stats: analysis.metrics,
     summary: analysis.summary,
+    profile: profileView,
     series: analysis.series,
   };
 }

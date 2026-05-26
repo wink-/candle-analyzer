@@ -24,8 +24,9 @@ export function createApp() {
     try {
       const symbol = sanitizeSymbol(req.query.symbol ?? 'SPY');
       const period = ['day', 'week', 'month'].includes(req.query.period) ? req.query.period : 'week';
+      const profile = ['investing', 'swing', 'day', 'manager'].includes(req.query.profile) ? req.query.profile : 'swing';
       const dailyCandles = await fetchChart(symbol, period);
-      const result = buildApiResponse({ symbol, period, dailyCandles });
+      const result = buildApiResponse({ symbol, period, dailyCandles, profile });
       res.json(result);
     } catch (error) {
       res.status(500).json({

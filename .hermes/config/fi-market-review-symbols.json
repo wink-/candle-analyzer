@@ -1,0 +1,13 @@
+{
+  "broadMarket": ["SPY", "QQQ", "IWM", "DIA", "TLT", "GLD"],
+  "watchlist": ["SOXL", "BE", "MU", "DELL", "SMCI"],
+  "optionContext": ["SPY", "MU"],
+  "periods": {
+    "primary": "week",
+    "longHorizon": "month"
+  },
+  "notes": [
+    "Schwab quote field enum must be uppercase QUOTE.",
+    "Plain VIX failed validation; resolve volatility/index symbols with Schwab instrument lookup before adding."
+  ]
+}

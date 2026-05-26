@@ -122,7 +122,7 @@ h1 {
 
 .controls {
   display: grid;
-  grid-template-columns: 1.2fr 1.4fr auto;
+  grid-template-columns: 1.1fr 1.3fr 1fr auto;
   gap: 14px;
   align-items: end;
   margin-bottom: 18px;
@@ -217,6 +217,67 @@ h1 {
   grid-column: 1 / -1;
 }
 
+.profile-panel {
+  grid-column: 1 / -1;
+  border-color: rgba(96, 165, 250, 0.28);
+  background: linear-gradient(135deg, rgba(30, 64, 175, 0.16), rgba(15, 23, 42, 0.86));
+}
+
+.profile-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.profile-horizon,
+.profile-note {
+  color: #b7c4db;
+  margin-bottom: 0;
+}
+
+.profile-score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 0.45rem 0.8rem;
+  font-weight: 800;
+  color: #bfdbfe;
+  background: rgba(37, 99, 235, 0.22);
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  white-space: nowrap;
+}
+
+.profile-summary-grid,
+.profile-triggers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.profile-read,
+.profile-triggers > div {
+  background: rgba(2, 6, 23, 0.36);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.profile-read p,
+.profile-triggers span {
+  display: block;
+  margin: 6px 0 0;
+  color: #d8e3f5;
+}
+
+.profile-panel h4 {
+  margin: 6px 0 10px;
+}
+
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -283,13 +344,205 @@ th {
 @media (max-width: 900px) {
   .controls,
   .results-grid,
-  .metrics-grid {
+  .metrics-grid,
+  .profile-summary-grid,
+  .profile-triggers {
     grid-template-columns: 1fr;
   }
 
   .hero,
-  .result-title-row {
+  .result-title-row,
+  .profile-header {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+.breakdown-panel {
+  grid-column: 1 / -1;
+}
+
+.breakdown-header,
+.breakdown-body {
+  display: flex;
+  gap: 18px;
+}
+
+.breakdown-header {
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.breakdown-period {
+  margin: 0;
+  color: #93a5c6;
+}
+
+.breakdown-body {
+  align-items: stretch;
+}
+
+.single-candle-svg {
+  flex: 0 0 210px;
+  max-width: 210px;
+  min-height: 320px;
+  background: linear-gradient(180deg, rgba(2, 6, 23, 0.5), rgba(15, 23, 42, 0.2));
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 18px;
+}
+
+.single-candle-wick {
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.single-candle-body {
+  stroke: rgba(248, 250, 252, 0.82);
+  stroke-width: 2;
+}
+
+.single-candle-wick.bullish,
+.single-candle-body.bullish,
+.range-segment.bullish,
+.sentiment-fill.bullish {
+  fill: #22c55e;
+  stroke: #22c55e;
+  background: #22c55e;
+}
+
+.single-candle-wick.bearish,
+.single-candle-body.bearish,
+.range-segment.bearish,
+.sentiment-fill.bearish {
+  fill: #ef4444;
+  stroke: #ef4444;
+  background: #ef4444;
+}
+
+.price-guide {
+  stroke: rgba(148, 163, 184, 0.22);
+  stroke-dasharray: 4 6;
+}
+
+.single-candle-label {
+  fill: #cbd5e1;
+  font-size: 0.68rem;
+}
+
+.component-stack {
+  flex: 1;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.range-bar,
+.sentiment-track {
+  display: flex;
+  height: 16px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.range-segment {
+  min-width: 2%;
+}
+
+.range-segment + .range-segment {
+  border-left: 2px solid #0f172a;
+}
+
+.component-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  background: rgba(2, 6, 23, 0.42);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+
+.component-row strong,
+.component-row span {
+  display: block;
+}
+
+.component-row span {
+  margin-top: 4px;
+  color: #8fa3c4;
+  font-size: 0.88rem;
+}
+
+.component-value {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.component-value.bullish {
+  color: #86efac;
+}
+
+.component-value.bearish {
+  color: #fca5a5;
+}
+
+.sentiment-meter {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.sentiment-track {
+  position: relative;
+  height: 18px;
+}
+
+.sentiment-fill {
+  height: 100%;
+  opacity: 0.78;
+}
+
+.sentiment-marker {
+  position: absolute;
+  top: -5px;
+  width: 4px;
+  height: 28px;
+  border-radius: 999px;
+  background: #f8fafc;
+  box-shadow: 0 0 0 3px rgba(248, 250, 252, 0.16);
+  transform: translateX(-50%);
+}
+
+.sentiment-labels {
+  display: flex;
+  justify-content: space-between;
+  color: #93a5c6;
+  font-size: 0.8rem;
+}
+
+.breakdown-note {
+  margin: 0;
+  border-radius: 16px;
+  padding: 12px 14px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  color: #c6d6ee;
+}
+
+@media (max-width: 900px) {
+  .breakdown-header,
+  .breakdown-body,
+  .component-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .single-candle-svg {
+    flex-basis: auto;
+    max-width: 100%;
   }
 }

@@ -8,6 +8,13 @@ const PERIOD_OPTIONS = [
   { value: 'month', label: 'Previous completed month' },
 ];
 
+const PROFILE_OPTIONS = [
+  { value: 'manager', label: 'Financial manager' },
+  { value: 'investing', label: 'Investing' },
+  { value: 'swing', label: 'Swing trading' },
+  { value: 'day', label: 'SPX 0DTE opening session' },
+];
+
 function CandleChart({ candles, selectedPeriodEnd }) {
   const width = 900;
   const height = 280;
@@ -93,25 +100,180 @@ function Metric({ label, value }) {
   );
 }
 
+
+function CandleBreakdown({ data }) {
+  const stats = data?.stats ?? {};
+  const candle = data?.candle;
+  if (!data || !candle) return null;
+
+  const bullish = candle.close >= candle.open;
+  const colorClass = bullish ? 'bullish' : 'bearish';
+  const bodyTop = Math.max(candle.open, candle.close);
+  const bodyBottom = Math.min(candle.open, candle.close);
+  const range = stats.range || Math.max(1, candle.high - candle.low);
+  const chartHeight = 360;
+  const pad = 26;
+  const usable = chartHeight - pad * 2;
+  const yFor = (price) => pad + ((candle.high - price) / range) * usable;
+  const wickX = 92;
+  const bodyWidth = 58;
+  const bodyX = wickX - bodyWidth / 2;
+  const bodyY = yFor(bodyTop);
+  const bodyHeight = Math.max(5, yFor(bodyBottom) - bodyY);
+  const sentiment = Math.max(0, Math.min(100, 50 + data.regime.score / 2));
+  const sentimentLabel = sentiment >= 55 ? 'Bullish' : sentiment <= 45 ? 'Bearish' : 'Neutral';
+  const segmentStyle = (percent) => ({ flexBasis: `${Math.max(2, Number(percent) || 0)}%` });
+
+  const components = [
+    {
+      name: 'Upper Wick',
+      value: stats.upperWick,
+      percent: stats.upperWickPercentOfRange,
+      bias: bullish ? 'seller rejection above the body' : 'failed push above the open',
+      tone: 'bearish',
+    },
+    {
+      name: 'Body',
+      value: stats.body,
+      percent: stats.bodyPercentOfRange,
+      bias: bullish ? 'buyers controlled the candle body' : 'sellers controlled the candle body',
+      tone: bullish ? 'bullish' : 'bearish',
+    },
+    {
+      name: 'Lower Wick',
+      value: stats.lowerWick,
+      percent: stats.lowerWickPercentOfRange,
+      bias: bullish ? 'buyers defended the lows' : 'intraperiod buying from the lows',
+      tone: 'bullish',
+    },
+  ];
+
+  return (
+    <div className="panel breakdown-panel">
+      <div className="breakdown-header">
+        <div>
+          <p className="eyebrow">Component breakdown</p>
+          <h3>{data.symbol} {data.analysisPeriod} candle</h3>
+          <p className="breakdown-period">{data.periodStart} → {data.periodEnd}</p>
+        </div>
+        <span className={`score-chip ${data.regime.bias}`}>{sentiment.toFixed(0)}% {sentimentLabel}</span>
+      </div>
+
+      <div className="breakdown-body">
+        <svg className="single-candle-svg" viewBox="0 0 190 380" role="img" aria-label="Selected candle with wick and body labels">
+          <line x1={wickX} x2={wickX} y1={yFor(candle.high)} y2={yFor(candle.low)} className={`single-candle-wick ${colorClass}`} />
+          <rect x={bodyX} y={bodyY} width={bodyWidth} height={bodyHeight} rx="5" className={`single-candle-body ${colorClass}`} />
+          <line x1="18" x2="172" y1={yFor(candle.high)} y2={yFor(candle.high)} className="price-guide" />
+          <line x1="18" x2="172" y1={yFor(candle.low)} y2={yFor(candle.low)} className="price-guide" />
+          <text x="18" y={Math.max(14, yFor(candle.high) - 5)} className="single-candle-label">High {formatNumber(candle.high)}</text>
+          <text x="18" y={Math.min(374, yFor(candle.low) + 15)} className="single-candle-label">Low {formatNumber(candle.low)}</text>
+          <text x="128" y={yFor(candle.open) - 6} className="single-candle-label">Open {formatNumber(candle.open)}</text>
+          <text x="128" y={yFor(candle.close) + 15} className="single-candle-label">Close {formatNumber(candle.close)}</text>
+        </svg>
+
+        <div className="component-stack">
+          <div className="range-bar" aria-label="Range composition">
+            {components.map((component) => (
+              <span key={component.name} className={`range-segment ${component.tone}`} style={segmentStyle(component.percent)} title={`${component.name}: ${formatPercent(component.percent ?? null, 1)}`} />
+            ))}
+          </div>
+          {components.map((component) => (
+            <div key={component.name} className="component-row">
+              <div>
+                <strong>{component.name}</strong>
+                <span>{component.bias}</span>
+              </div>
+              <div className={`component-value ${component.tone}`}>
+                {formatNumber(component.value)} · {formatPercent(component.percent ?? null, 1)}
+              </div>
+            </div>
+          ))}
+          <div className="sentiment-meter">
+            <div className="sentiment-track">
+              <span className="sentiment-fill bearish" style={{ width: `${100 - sentiment}%` }} />
+              <span className="sentiment-fill bullish" style={{ width: `${sentiment}%` }} />
+              <span className="sentiment-marker" style={{ left: `${sentiment}%` }} />
+            </div>
+            <div className="sentiment-labels">
+              <span>Bearish</span>
+              <span>Neutral</span>
+              <span>Bullish</span>
+            </div>
+          </div>
+          <p className="breakdown-note">
+            Body and wick percentages are calculated directly from the selected candle range so the component view works for daily, weekly, or monthly candles.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+function ProfilePanel({ profile }) {
+  if (!profile) return null;
+  return (
+    <div className="panel profile-panel">
+      <div className="profile-header">
+        <div>
+          <p className="eyebrow">Trading profile</p>
+          <h3>{profile.name}</h3>
+          <p className="profile-horizon">{profile.horizon}</p>
+        </div>
+        <span className="profile-score">Setup {profile.setupScore >= 0 ? '+' : ''}{profile.setupScore}</span>
+      </div>
+      <div className="profile-summary-grid">
+        <Metric label="Posture" value={profile.posture} />
+        <Metric label="Setup quality" value={profile.setupQuality} />
+      </div>
+      <div className="profile-read">
+        <strong>Long read</strong>
+        <p>{profile.longRead}</p>
+      </div>
+      <div className="profile-read">
+        <strong>Short / defensive read</strong>
+        <p>{profile.shortRead}</p>
+      </div>
+      <div className="profile-triggers">
+        <div>
+          <strong>Confirmation</strong>
+          <span>{profile.confirmationTrigger}</span>
+        </div>
+        <div>
+          <strong>Invalidation cue</strong>
+          <span>{profile.invalidationCue}</span>
+        </div>
+      </div>
+      <h4>Checklist</h4>
+      <ul>
+        {profile.checklist.map((item) => <li key={item}>{item}</li>)}
+      </ul>
+      <p className="profile-note">{profile.notes.join(' ')}</p>
+    </div>
+  );
+}
+
 function App() {
   const [symbol, setSymbol] = useState('SPY');
   const [period, setPeriod] = useState('week');
+  const [profile, setProfile] = useState('swing');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const analyze = async (nextSymbol = symbol, nextPeriod = period) => {
+  const analyze = async (nextSymbol = symbol, nextPeriod = period, nextProfile = profile) => {
     const cleanSymbol = String(nextSymbol || 'SPY').trim().toUpperCase();
     setLoading(true);
     setError('');
     try {
-      const response = await fetch(`/api/analyze?symbol=${encodeURIComponent(cleanSymbol)}&period=${encodeURIComponent(nextPeriod)}`);
+      const response = await fetch(`/api/analyze?symbol=${encodeURIComponent(cleanSymbol)}&period=${encodeURIComponent(nextPeriod)}&profile=${encodeURIComponent(nextProfile)}`);
       const payload = await response.json();
       if (!response.ok) {
         throw new Error(payload.error || 'Request failed');
       }
       setSymbol(cleanSymbol);
       setPeriod(nextPeriod);
+      setProfile(nextProfile);
       setData(payload);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
@@ -121,7 +283,7 @@ function App() {
   };
 
   useEffect(() => {
-    analyze('SPY', 'week');
+    analyze('SPY', 'week', 'swing');
   }, []);
 
   const selectedSeries = data?.series ?? [];
@@ -135,13 +297,19 @@ function App() {
             <p className="eyebrow">Single-candle analyzer</p>
             <h1>Candle Analyzer</h1>
             <p className="subtitle">
-              Classifies one completed candle only. Default view: previous completed weekly candle for SPY.
+              Classifies one completed candle with a swing-trading watchlist profile. Default view: previous completed weekly candle for SPY.
             </p>
           </div>
           <div className="badge">Deterministic OHLC analysis</div>
         </header>
 
-        <section className="controls">
+        <form
+          className="controls"
+          onSubmit={(event) => {
+            event.preventDefault();
+            analyze(symbol, period, profile);
+          }}
+        >
           <label>
             Symbol
             <input value={symbol} onChange={(event) => setSymbol(event.target.value)} placeholder="SPY" />
@@ -156,10 +324,20 @@ function App() {
               ))}
             </select>
           </label>
-          <button type="button" onClick={() => analyze(symbol, period)} disabled={loading}>
+          <label>
+            Profile
+            <select value={profile} onChange={(event) => setProfile(event.target.value)}>
+              {PROFILE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" disabled={loading}>
             {loading ? 'Analyzing…' : 'Analyze'}
           </button>
-        </section>
+        </form>
 
         {error ? <div className="error-banner">{error}</div> : null}
 
@@ -185,6 +363,8 @@ function App() {
               </div>
             </div>
 
+            <ProfilePanel profile={data.profile} />
+
             <div className="panel">
               <h3>Key reasons</h3>
               <ul>
@@ -208,6 +388,8 @@ function App() {
               <CandleChart candles={selectedSeries} selectedPeriodEnd={data.periodEnd} />
             </div>
 
+            <CandleBreakdown data={data} />
+
             <div className="panel metrics-panel">
               <h3>Key metrics</h3>
               <div className="metrics-grid">
@@ -222,6 +404,7 @@ function App() {
                 <Metric label="Gap %" value={formatPercent(stats.gapPercent ?? null, 2)} />
                 <Metric label="Volume vs avg" value={formatPercent(stats.volumeVsAveragePercent ?? null, 1)} />
                 <Metric label="Range vs avg" value={formatPercent(stats.rangeVsAveragePercent ?? null, 1)} />
+                <Metric label="Dist. from 8 SMA" value={formatPercent(stats.distanceFrom8SmaPercent ?? null, 2)} />
                 <Metric label="Dist. from 20 SMA" value={formatPercent(stats.distanceFrom20SmaPercent ?? null, 2)} />
               </div>
             </div>
@@ -243,9 +426,11 @@ function App() {
               <h3>Trend context</h3>
               <table>
                 <tbody>
+                  <tr><th>8 SMA</th><td>{formatNumber(stats.sma8)}</td></tr>
                   <tr><th>20 SMA</th><td>{formatNumber(stats.sma20)}</td></tr>
                   <tr><th>50 SMA</th><td>{formatNumber(stats.sma50)}</td></tr>
                   <tr><th>200 SMA</th><td>{formatNumber(stats.sma200)}</td></tr>
+                  <tr><th>8 SMA above 20 SMA</th><td>{stats.sma8Above20 == null ? 'N/A' : stats.sma8Above20 ? 'Yes' : 'No'}</td></tr>
                   <tr><th>20 SMA slope</th><td>{formatNumber(stats.sma20Slope, 4)}</td></tr>
                   <tr><th>50 SMA slope</th><td>{formatNumber(stats.sma50Slope, 4)}</td></tr>
                   <tr><th>Higher high / higher low</th><td>{stats.higherHigh && stats.higherLow ? 'Yes' : 'No'}</td></tr>
