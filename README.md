@@ -2,6 +2,17 @@
 
 A small local web app for classifying one completed candle at a time. It defaults to SPY and the previous completed weekly candle, and it intentionally does not fetch option chains or recommend trades.
 
+<!-- PROJECT-DOCS-START -->
+## Project Documentation
+
+- Agent/contributor instructions: [AGENTS.md](AGENTS.md)
+- Documentation index: [docs/index.md](docs/index.md)
+- Architecture: [docs/architecture.md](docs/architecture.md)
+- Setup and operations: [docs/setup.md](docs/setup.md)
+- Current status: [docs/status.md](docs/status.md)
+- Project notes: [docs/notes.md](docs/notes.md)
+<!-- PROJECT-DOCS-END -->
+
 ## What it does
 
 - Pulls daily OHLCV data from Yahoo Finance through a backend proxy
@@ -83,7 +94,7 @@ mcp_servers:
   candle-analyzer:
     command: node
     args:
-      - /home/ubuntu/candle-analyzer/mcp/candle-mcp-server.js
+      - /absolute/path/to/candle-analyzer/mcp/candle-mcp-server.js
     timeout: 180
     connect_timeout: 60
     sampling:
