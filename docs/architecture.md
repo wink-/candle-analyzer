@@ -3,7 +3,7 @@ type: Architecture
 title: Architecture
 description: Runtime shape, data flow, public surfaces, and key files for Candle Analyzer.
 tags: [architecture, node, react, express, mcp]
-timestamp: 2026-07-06T00:00:00Z
+timestamp: 2026-07-07T00:00:00Z
 ---
 
 # Architecture
@@ -32,6 +32,18 @@ Express server
 - `mcp/` - stdio MCP server exposing read-only candle tools.
 - `test/` - Node test suite.
 - `.hermes/` - local agent workflows/plans/scripts for FI market review.
+
+## Key Files
+
+- `package.json` - pnpm scripts and dependency declarations.
+- `server/app.js` - Express routes, static serving, and API request handling.
+- `server/index.js` - server entry point.
+- `server/agent-profile.js` - agent profile and OpenAPI document.
+- `shared/analysis.js` - provider-independent candle grouping, scoring, profile output, and API response building.
+- `shared/market-data.js` - Yahoo Finance chart fetcher.
+- `shared/market-review.js` - FI market review helpers.
+- `mcp/candle-mcp-server.js` - stdio MCP tools.
+- `src/App.jsx` and `src/styles.css` - React UI and styling.
 
 ## Data Source
 

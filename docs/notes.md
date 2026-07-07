@@ -3,7 +3,7 @@ type: Notes
 title: Learning Notes
 description: Guardrails, data-source notes, profile semantics, and maintenance notes for Candle Analyzer.
 tags: [notes, guardrails, market-data]
-timestamp: 2026-07-06T00:00:00Z
+timestamp: 2026-07-07T00:00:00Z
 ---
 
 # Learning Notes
@@ -38,3 +38,8 @@ Current core data source is Yahoo Finance chart data. Planned Schwab integration
 ## Documentation Maintenance
 
 When behavior changes, update README, AGENTS.md, `docs/status.md`, `server/agent-profile.js`, MCP tool descriptions, and tests where applicable.
+
+## Validation Notes
+
+- `node --check` works for local JavaScript syntax validation without running app code.
+- `pnpm test` and `pnpm build` are the release-level checks when dependencies are available.

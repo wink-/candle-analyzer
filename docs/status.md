@@ -3,14 +3,12 @@ type: Status
 title: Project Status
 description: Current phase, implemented features, known gaps, and next steps for Candle Analyzer.
 tags: [status, roadmap]
-timestamp: 2026-07-06T00:00:00Z
+timestamp: 2026-07-07T00:00:00Z
 ---
 
-# Status: Active Documentation Bootstrap
+# Status: Active Local Tooling
 
-## Current State
-
-Implemented:
+## Completed
 
 - React/Vite frontend.
 - Express backend.
@@ -21,6 +19,7 @@ Implemented:
 - MCP stdio server: `analyze_candle`, `analyze_symbols`.
 - Node test coverage for analysis, agent profile endpoints, and market-review helpers.
 - Hermes FI Market Review workflow and script.
+- OKF documentation bundle and marked README docs block.
 
 ## Known Gaps
 
@@ -29,6 +28,12 @@ Implemented:
 - No CI workflow was found.
 - Schwab provider boundary described in plans is not implemented in the core app.
 - README MCP path is host-specific and should be made generic or updated for the deployed environment.
+
+## Blockers/Risks
+
+- Yahoo Finance chart access is an external dependency for live analysis.
+- No CI workflow was found, so release validation is local unless added later.
+- Guardrail language appears in multiple surfaces and can drift if behavior changes are not synchronized.
 
 ## Next Up
 
@@ -44,4 +49,14 @@ pnpm test
 pnpm build
 curl 'http://localhost:3001/api/health'
 curl 'http://localhost:3001/api/analyze?symbol=SPY&period=week&profile=swing'
+```
+
+## Last Worked On
+
+2026-07-07 - Refined OKF setup/status/architecture docs and added lightweight validation commands.
+
+## Suggested First Command
+
+```bash
+pnpm test
 ```

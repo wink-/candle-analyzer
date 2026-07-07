@@ -3,7 +3,7 @@ type: Setup
 title: Quick Start
 description: How to install, run, test, build, and smoke-test Candle Analyzer locally.
 tags: [setup, node, pnpm]
-timestamp: 2026-07-06T00:00:00Z
+timestamp: 2026-07-07T00:00:00Z
 ---
 
 # Quick Start
@@ -53,6 +53,22 @@ pnpm check
 
 ```bash
 pnpm build
+```
+
+## Lightweight Validation
+
+Without installing dependencies, use syntax and whitespace checks that rely on available local tools:
+
+```bash
+git diff --check
+node --check server/app.js
+node --check server/index.js
+node --check server/agent-profile.js
+node --check shared/analysis.js
+node --check shared/market-data.js
+node --check shared/market-review.js
+node --check mcp/candle-mcp-server.js
+node -e "JSON.parse(require('fs').readFileSync('package.json', 'utf8'))"
 ```
 
 ## Production Server
